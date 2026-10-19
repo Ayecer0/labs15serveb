@@ -33,18 +33,33 @@
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('articles.index') ? 'active' : '' }}" href="{{ route('articles.index') }}">Articles</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link {{ request()->routeIs('articles.create') ? 'active' : '' }}" href="{{ route('articles.create') }}">Create article</a>
-                        </li>
+                        {{-- Вкладка "Создать новость" только для модератора --}}
+                        @can('create', App\Models\Article::class)
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('articles.create') ? 'active' : '' }}" href="{{ route('articles.create') }}">Create article</a>
+                            </li>
+                        @endcan
                     </ul>
 
-                    <div class="d-flex gap-2 ms-lg-auto mt-2 mt-lg-0">
-                        <a href="{{ url('/auth/login') }}" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-box-arrow-in-right"></i> Войти
-                        </a>
-                        <a href="{{ url('/signup') }}" class="btn btn-primary btn-sm">
-                            <i class="bi bi-person-plus"></i> Регистрация
-                        </a>
+                    <div class="d-flex align-items-center gap-2 ms-lg-auto mt-2 mt-lg-0">
+                        @auth
+                            <span class="navbar-text me-2">
+                                <i class="bi bi-person-circle"></i> {{ auth()->user()->name }}
+                            </span>
+                            <form method="POST" action="{{ route('logout') }}" class="m-0">
+                                @csrf
+                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                    <i class="bi bi-box-arrow-right"></i> Выйти
+                                </button>
+                            </form>
+                        @else
+                            <a href="{{ route('login') }}" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-box-arrow-in-right"></i> Войти
+                            </a>
+                            <a href="{{ url('/signup') }}" class="btn btn-primary btn-sm">
+                                <i class="bi bi-person-plus"></i> Регистрация
+                            </a>
+                        @endauth
                     </div>
                 </div>
             </div>

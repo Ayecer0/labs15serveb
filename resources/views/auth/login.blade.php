@@ -9,12 +9,26 @@
                     <h3 class="text-center mb-1">Вход</h3>
                     <p class="text-center text-muted mb-4">Войдите в свой аккаунт</p>
 
+                    @if (session('success'))
+                        <div class="alert alert-success">{{ session('success') }}</div>
+                    @endif
+
+                    @if ($errors->any())
+                        <div class="alert alert-danger">
+                            <ul class="mb-0">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     <form method="POST" action="/auth/login">
                         @csrf
 
                         <div class="mb-3">
                             <label for="email" class="form-label">Email адрес</label>
-                            <input type="email" class="form-control" id="email" name="email" placeholder="name@example.com" required>
+                            <input type="email" class="form-control" id="email" name="email" value="{{ old('email') }}" placeholder="name@example.com" required>
                         </div>
 
                         <div class="mb-4">
