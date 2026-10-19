@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\NewArticleMail;
 use App\Models\Article;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 
 class ArticleController extends Controller
 {
@@ -42,16 +45,28 @@ class ArticleController extends Controller
             'desc' => 'required',
         ]);
 
-        Article::create([
+        $article = Article::create([
             'datePublic' => $request->datePublic,
             'title' => $request->title,
             'shortDesc' => $request->shortDesc,
             'desc' => $request->desc,
         ]);
 
+        // Рассылка писем модераторам: каждому отдельно
+        $emails = User::whereHas('role', fn ($query) => $query->where('name', 'moderator'))
+            ->pluck('email');
+
+        foreach ($emails as $email) {
+            try {
+                Mail::to($email)->send(new NewArticleMail($article));
+            } catch (\Throwable $e) {
+                // Ошибка почты не должна ломать сохранение статьи
+                report($e);
+            }
+        }
+
         return redirect()->route('articles.index');
     }
-
     /**
      * Просмотр статьи (доступен всем).
      */
