@@ -5,14 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>News</title>
 
-    <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons (для иконок bi bi-...) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    @vite(['resources/js/app.js'])
 </head>
 <body class="d-flex flex-column min-vh-100">
 
-    <!-- Header / Navbar -->
     <header>
         <nav class="navbar navbar-expand-lg navbar-light bg-light">
             <div class="container-fluid">
@@ -33,16 +31,47 @@
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('articles.index') ? 'active' : '' }}" href="{{ route('articles.index') }}">Articles</a>
                         </li>
-                        {{-- Вкладка "Создать новость" только для модератора --}}
                         @can('create', App\Models\Article::class)
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('articles.create') ? 'active' : '' }}" href="{{ route('articles.create') }}">Create article</a>
+                            </li>
+                        @endcan
+                        @can('viewAny', App\Models\Comment::class)
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('comments.index') ? 'active' : '' }}" href="{{ route('comments.index') }}">
+                                    Модерация
+                                    @php($pending = App\Models\Comment::where('is_approved', false)->count())
+                                    @if ($pending > 0)
+                                        <span class="badge bg-danger">{{ $pending }}</span>
+                                    @endif
+                                </a>
                             </li>
                         @endcan
                     </ul>
 
                     <div class="d-flex align-items-center gap-2 ms-lg-auto mt-2 mt-lg-0">
                         @auth
+                            @php($unread = auth()->user()->unreadNotifications)
+                            <div class="dropdown">
+                                <a class="btn btn-outline-secondary btn-sm dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-bell"></i> Уведомления
+                                    @if ($unread->count() > 0)
+                                        <span class="badge bg-danger">{{ $unread->count() }}</span>
+                                    @endif
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    @forelse ($unread as $notification)
+                                        <li>
+                                            <a class="dropdown-item" href="{{ route('articles.show', ['article' => $notification->data['article_id'], 'notify' => $notification->id]) }}">
+                                                {{ $notification->data['title'] }}
+                                            </a>
+                                        </li>
+                                    @empty
+                                        <li><span class="dropdown-item-text text-muted">Нет новых уведомлений</span></li>
+                                    @endforelse
+                                </ul>
+                            </div>
+
                             <span class="navbar-text me-2">
                                 <i class="bi bi-person-circle"></i> {{ auth()->user()->name }}
                             </span>
@@ -66,7 +95,8 @@
         </nav>
     </header>
 
-    <!-- Основная часть -->
+    <div id="app"></div>
+
     <main class="flex-grow-1">
         <div class="container mt-4">
             @yield('content')
@@ -77,7 +107,6 @@
         <p class="text-muted mb-0">Выполнил: Гончарюк Вадим | Группа: 251-3210</p>
     </footer>
 
-    <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

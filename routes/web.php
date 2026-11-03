@@ -2,26 +2,29 @@
 
 use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CommentController;
 use App\Http\Controllers\MainController;
 use Illuminate\Support\Facades\Route;
 
-// --- Защищённые маршруты: только для авторизованных (токен Sanctum) ---
-// Должны быть объявлены раньше публичных, чтобы /articles/create
-// не перехватывался маршрутом /articles/{article}
 Route::middleware('auth:sanctum')->group(function () {
     Route::resource('articles', ArticleController::class)->except(['index', 'show']);
 
-    // Выход
+    Route::post('/articles/{article}/comments', [CommentController::class, 'store'])->name('comments.store');
+    Route::get('/comments', [CommentController::class, 'index'])->name('comments.index');
+    Route::post('/comments/{comment}/approve', [CommentController::class, 'approve'])->name('comments.approve');
+    Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('logout');
 });
 
-// --- Публичные маршруты ---
-Route::resource('articles', ArticleController::class)->only(['index', 'show']);
+Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
+Route::get('/articles/{article}', [ArticleController::class, 'show'])
+    ->middleware('log.view')
+    ->name('articles.show');
 
 Route::get('/', [MainController::class, 'index']);
 Route::get('/galery/{full_image}', [MainController::class, 'show']);
 
-// Регистрация и вход - только для гостей (авторизованных перенаправит на главную)
 Route::middleware('guest')->group(function () {
     Route::get('/signup', [AuthController::class, 'create']);
     Route::post('/signup', [AuthController::class, 'signup']);

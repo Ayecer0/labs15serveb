@@ -26,5 +26,55 @@
             @endcanany
         </div>
     </div>
+
+    {{-- Комментарии --}}
+    <div class="mt-4" style="max-width: 38rem;">
+        <h4>Комментарии ({{ $comments->count() }})</h4>
+
+        {{-- Сообщение о том, что комментарий ожидает модерации --}}
+        @if (session('success'))
+            <div class="alert alert-info">{{ session('success') }}</div>
+        @endif
+
+        @if ($errors->any())
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @auth
+            <form action="{{ route('comments.store', $article->id) }}" method="POST" class="mb-4">
+                @csrf
+                <div class="mb-2">
+                    <label for="text" class="form-label">Ваш комментарий</label>
+                    <textarea name="text" id="text" rows="3" class="form-control" required>{{ old('text') }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Отправить</button>
+            </form>
+        @else
+            <p class="text-muted">
+                <a href="{{ route('login') }}">Войдите</a>, чтобы оставить комментарий.
+            </p>
+        @endauth
+
+        {{-- Только комментарии, прошедшие модерацию --}}
+        @forelse ($comments as $comment)
+            <div class="card mb-2">
+                <div class="card-body py-2">
+                    <div class="d-flex justify-content-between">
+                        <strong>{{ $comment->user->name }}</strong>
+                        <small class="text-muted">{{ $comment->created_at->format('d.m.Y H:i') }}</small>
+                    </div>
+                    <p class="mb-0 mt-1">{{ $comment->text }}</p>
+                </div>
+            </div>
+        @empty
+            <p class="text-muted">Пока нет комментариев.</p>
+        @endforelse
+    </div>
 </div>
 @endsection

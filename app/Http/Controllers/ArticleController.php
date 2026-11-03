@@ -2,29 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\NewArticleMail;
+use App\Events\NewArticleEvent;
+use App\Jobs\VeryLongJob;
 use App\Models\Article;
 use App\Models\User;
+use App\Notifications\NewArticleNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 
 class ArticleController extends Controller
 {
-    /**
-     * Список статей (доступен всем).
-     */
-    public function index()
+    public function index(Request $request)
     {
         Gate::authorize('viewAny', Article::class);
 
-        $articles = Article::latest()->paginate(5);
+        $page = (int) $request->query('page', 1);
+
+        $articles = Cache::remember('articles_page_' . $page, now()->addMinutes(10), function () {
+            return Article::latest()->paginate(5);
+        });
+
         return view('articles.index', ['articles' => $articles]);
     }
 
-    /**
-     * Форма создания статьи (только модератор).
-     */
     public function create()
     {
         Gate::authorize('create', Article::class);
@@ -32,9 +34,6 @@ class ArticleController extends Controller
         return view('articles.create');
     }
 
-    /**
-     * Сохранение новой статьи (только модератор).
-     */
     public function store(Request $request)
     {
         Gate::authorize('create', Article::class);
@@ -52,34 +51,49 @@ class ArticleController extends Controller
             'desc' => $request->desc,
         ]);
 
-        // Рассылка писем модераторам: каждому отдельно
-        $emails = User::whereHas('role', fn ($query) => $query->where('name', 'moderator'))
-            ->pluck('email');
-
-        foreach ($emails as $email) {
-            try {
-                Mail::to($email)->send(new NewArticleMail($article));
-            } catch (\Throwable $e) {
-                // Ошибка почты не должна ломать сохранение статьи
-                report($e);
-            }
+        $pages = (int) ceil(Article::count() / 5) + 1;
+        for ($page = 1; $page <= $pages; $page++) {
+            Cache::forget('articles_page_' . $page);
         }
+
+        $readers = User::where('id', '!=', $request->user()->id)
+            ->whereDoesntHave('role', fn ($query) => $query->where('name', 'moderator'))
+            ->get();
+
+        Notification::send($readers, new NewArticleNotification($article));
+
+        VeryLongJob::dispatch($article);
+        NewArticleEvent::dispatch($article);
 
         return redirect()->route('articles.index');
     }
-    /**
-     * Просмотр статьи (доступен всем).
-     */
-    public function show(Article $article)
+
+    public function show(Request $request, Article $article)
     {
         Gate::authorize('view', $article);
 
-        return view('articles.show', ['article' => $article]);
+        if ($request->user() && $request->filled('notify')) {
+            $request->user()
+                ->notifications()
+                ->where('id', $request->query('notify'))
+                ->first()
+                ?->markAsRead();
+        }
+
+        $data = Cache::rememberForever('article_' . $article->id, function () use ($article) {
+            return [
+                'article' => $article,
+                'comments' => $article->comments()
+                    ->where('is_approved', true)
+                    ->with('user')
+                    ->latest()
+                    ->get(),
+            ];
+        });
+
+        return view('articles.show', $data);
     }
 
-    /**
-     * Форма редактирования статьи (только модератор).
-     */
     public function edit(Article $article)
     {
         Gate::authorize('update', $article);
@@ -87,9 +101,6 @@ class ArticleController extends Controller
         return view('articles.edit', ['article' => $article]);
     }
 
-    /**
-     * Сохранение изменений статьи (только модератор).
-     */
     public function update(Request $request, Article $article)
     {
         Gate::authorize('update', $article);
@@ -107,18 +118,19 @@ class ArticleController extends Controller
             'desc' => $request->desc,
         ]);
 
-        // Переход на страницу изменённой статьи
+        Cache::flush();
+
         return redirect()->route('articles.show', $article->id);
     }
 
-    /**
-     * Удаление статьи (только модератор).
-     */
     public function destroy(Article $article)
     {
         Gate::authorize('delete', $article);
 
         $article->delete();
+
+        Cache::flush();
+
         return redirect()->route('articles.index');
     }
 }
