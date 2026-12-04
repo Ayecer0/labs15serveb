@@ -8,28 +8,33 @@ use Illuminate\Auth\Access\Response;
 
 class CommentPolicy
 {
-    // Список комментариев на модерации - только модератор
-    // (модератора пропускает Gate::before в AppServiceProvider)
     public function viewAny(User $user): Response
     {
-        return Response::deny('Модерировать комментарии может только модератор.');
+        return $this->isModerator($user) ? Response::allow() : Response::deny('Список комментариев доступен только модератору.');
     }
 
-    // Оставлять комментарии может любой авторизованный пользователь
     public function create(User $user): bool
     {
         return true;
     }
 
-    // Принять комментарий
     public function update(User $user, Comment $comment): Response
     {
-        return Response::deny('Принимать комментарии может только модератор.');
+        return $this->isModerator($user) || $comment->user_id === $user->id ? Response::allow() : Response::deny('Редактировать комментарий может только его автор или модератор.');
     }
 
-    // Отклонить (удалить) комментарий
     public function delete(User $user, Comment $comment): Response
     {
-        return Response::deny('Отклонять комментарии может только модератор.');
+        return $this->isModerator($user) || $comment->user_id === $user->id ? Response::allow() : Response::deny('Удалить комментарий может только его автор или модератор.');
+    }
+
+    public function approve(User $user, Comment $comment): Response
+    {
+        return $this->isModerator($user) ? Response::allow() : Response::deny('Одобрять комментарии может только модератор.');
+    }
+
+    private function isModerator(User $user): bool
+    {
+        return $user->role?->name === 'moderator';
     }
 }

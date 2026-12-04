@@ -72,6 +72,15 @@
                     <p class="mb-0 mt-1">{{ $comment->text }}</p>
                 </div>
             </div>
+                                @can('update', $comment)
+                        <a href="{{ route('comments.edit', $comment) }}">Редактировать</a>
+                    @endcan
+                    @can('delete', $comment)
+                        <form method="POST" action="{{ route('comments.destroy', $comment) }}" style="display:inline">
+                            @csrf @method('DELETE')
+                            <button type="submit">Удалить</button>
+                        </form>
+                    @endcan
         @empty
             <p class="text-muted">Пока нет комментариев.</p>
         @endforelse
